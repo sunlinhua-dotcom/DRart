@@ -1,0 +1,451 @@
+@import "tailwindcss";
+
+/* ============================================
+   SUPERART — Photoshop-inspired Design Tokens
+   Dark neutral palette (Adobe baseline) + one accent
+============================================ */
+
+:root {
+  /* Canvas / App surfaces — Photoshop's signature neutral grays */
+  --ps-bg-canvas:         #535353;   /* 画布外围（画板背景） */
+  --ps-bg-app:            #313131;   /* 应用整体背景 */
+  --ps-bg-panel:          #1D1D1D;   /* 面板内容区 */
+  --ps-bg-panel-alt:      #2B2B2B;   /* 面板次级块（hover / selected bg） */
+  --ps-bg-panel-header:   #474747;   /* 面板头/工具栏背景 */
+  --ps-bg-menubar:        #2D2D2D;   /* 顶部菜单栏 */
+  --ps-bg-statusbar:      #1F1F1F;   /* 状态栏 */
+  --ps-bg-tool:           #3A3A3A;   /* 工具条工具槽 */
+  --ps-bg-tool-active:    #2680EB;   /* 激活工具 */
+  --ps-bg-tool-hover:     #525252;
+
+  /* Borders — hard 1px, like PS */
+  --ps-border:            #000000;
+  --ps-border-soft:       #474747;
+  --ps-border-divider:    #3A3A3A;
+
+  /* Text */
+  --ps-text-primary:      #E6E6E6;
+  --ps-text-secondary:    #B3B3B3;
+  --ps-text-muted:        #808080;
+  --ps-text-disabled:     #5A5A5A;
+  --ps-text-on-accent:    #FFFFFF;
+
+  /* Accent — Adobe blue */
+  --ps-accent:            #2680EB;
+  --ps-accent-hover:      #378EF0;
+  --ps-accent-active:     #1473E6;
+  --ps-accent-soft:       rgba(38,128,235,0.15);
+
+  /* Status colors */
+  --ps-danger:            #E34850;
+  --ps-warning:           #F5A623;
+  --ps-success:           #33AB84;
+
+  /* Geometry */
+  --ps-radius-sm:         2px;
+  --ps-radius-md:         3px;
+  --ps-radius-lg:         4px;
+
+  /* Type scale */
+  --ps-font-size-xs:      10px;
+  --ps-font-size-sm:      11px;
+  --ps-font-size-md:      12px;
+  --ps-font-size-lg:      13px;
+
+  /* Row heights */
+  --ps-row-menu:          28px;
+  --ps-row-options:       36px;
+  --ps-row-status:        24px;
+  --ps-row-panel-header:  26px;
+  --ps-row-tool:          36px;
+
+  /* Chrome widths */
+  --ps-w-tool-palette:    48px;
+  --ps-w-dock-compact:    44px;
+  --ps-w-dock-expanded:   320px;
+
+  --font-body: var(--font-sans), -apple-system, system-ui, sans-serif;
+}
+
+@theme inline {
+  --font-body: var(--font-sans), -apple-system, system-ui, sans-serif;
+}
+
+/* Reset */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  height: 100%;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background: #ffffff;
+  color: #18181b;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 仅 Photoshop 壳启用深色主题；首页/项目列表仍保留白色外观 */
+body[data-ps-shell="true"] {
+  background: var(--ps-bg-app);
+  color: var(--ps-text-primary);
+}
+
+/* Scrollbar — PS style thin dark */
+body[data-ps-shell="true"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+body[data-ps-shell="true"] ::-webkit-scrollbar-thumb {
+  background: #5A5A5A;
+  border: 2px solid var(--ps-bg-panel);
+  border-radius: 5px;
+}
+body[data-ps-shell="true"] ::-webkit-scrollbar-thumb:hover { background: #6E6E6E; }
+body[data-ps-shell="true"] ::-webkit-scrollbar-track { background: var(--ps-bg-panel); }
+
+/* Light theme default scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes psPulseBorder {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(99,102,241,0.25), 0 4px 14px rgba(0,0,0,0.4); }
+  50%      { box-shadow: 0 0 0 6px rgba(99,102,241,0.1),  0 4px 14px rgba(0,0,0,0.4); }
+}
+
+.anim-fade-up { animation: fadeUp 0.5s ease both; }
+.anim-fade-in { animation: fadeIn 0.4s ease both; }
+.anim-spin { animation: spin 1s linear infinite; }
+.anim-shimmer {
+  background: linear-gradient(90deg, transparent 0%, #e4e4e7 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* ============================================
+   Photoshop utility classes — share across PS shell
+============================================ */
+.ps-panel {
+  background: var(--ps-bg-panel);
+  color: var(--ps-text-primary);
+  border: 1px solid var(--ps-border);
+}
+.ps-panel-header {
+  height: var(--ps-row-panel-header);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 6px;
+  background: var(--ps-bg-panel-header);
+  color: var(--ps-text-primary);
+  border-bottom: 1px solid var(--ps-border);
+  font-size: var(--ps-font-size-sm);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  user-select: none;
+}
+.ps-tool-btn {
+  width: var(--ps-row-tool);
+  height: var(--ps-row-tool);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--ps-text-secondary);
+  border: 1px solid transparent;
+  border-radius: var(--ps-radius-sm);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.ps-tool-btn:hover {
+  background: var(--ps-bg-tool-hover);
+  color: var(--ps-text-primary);
+}
+.ps-tool-btn[data-active="true"] {
+  background: var(--ps-bg-tool-active);
+  color: var(--ps-text-on-accent);
+}
+
+.ps-menu-item {
+  height: var(--ps-row-menu);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ps-text-primary);
+  font-size: var(--ps-font-size-md);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  user-select: none;
+}
+.ps-menu-item:hover { background: var(--ps-accent); color: var(--ps-text-on-accent); }
+
+.ps-tab {
+  height: var(--ps-row-panel-header);
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ps-font-size-sm);
+  color: var(--ps-text-secondary);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--ps-border);
+  cursor: pointer;
+  user-select: none;
+}
+.ps-tab[data-active="true"] {
+  background: var(--ps-bg-panel);
+  color: var(--ps-text-primary);
+  font-weight: 600;
+}
+.ps-tab:hover:not([data-active="true"]) {
+  background: var(--ps-bg-panel-alt);
+  color: var(--ps-text-primary);
+}
+
+.ps-input {
+  background: var(--ps-bg-panel-alt);
+  color: var(--ps-text-primary);
+  border: 1px solid var(--ps-border-soft);
+  border-radius: var(--ps-radius-sm);
+  font-size: var(--ps-font-size-md);
+  padding: 4px 8px;
+  outline: none;
+}
+.ps-input:focus { border-color: var(--ps-accent); }
+
+.ps-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--ps-bg-panel-header);
+  color: var(--ps-text-primary);
+  border: 1px solid var(--ps-border-soft);
+  border-radius: var(--ps-radius-sm);
+  font-size: var(--ps-font-size-md);
+  line-height: 1;
+  cursor: pointer;
+  transition: all 120ms ease;
+  white-space: nowrap;
+  user-select: none;
+}
+.ps-btn:hover:not([disabled]) { background: #555; border-color: #666; }
+.ps-btn[data-variant="primary"] {
+  background: var(--ps-accent);
+  border-color: var(--ps-accent);
+  color: var(--ps-text-on-accent);
+}
+.ps-btn[data-variant="primary"]:hover:not([disabled]) {
+  background: var(--ps-accent-hover);
+  border-color: var(--ps-accent-hover);
+}
+.ps-btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+
+/* ============================================
+   PS Shell auto-dark sweep — applies dark conversions across ALL descendants
+   of body[data-ps-shell="true"], covering common hardcoded light colors in
+   inline styles. Components don't need individual theme props.
+============================================ */
+
+/* 全局：PS shell 里所有 "明显白/近白" 背景 → panel-alt 深色 */
+body[data-ps-shell="true"] [style*="background: #fff"]:not([style*="rgba"]),
+body[data-ps-shell="true"] [style*="background:#fff"]:not([style*="rgba"]),
+body[data-ps-shell="true"] [style*="background: #ffffff"],
+body[data-ps-shell="true"] [style*="background:#ffffff"],
+body[data-ps-shell="true"] [style*="background: white"],
+body[data-ps-shell="true"] [style*="background:white"],
+body[data-ps-shell="true"] [style*="background: #fafafa"],
+body[data-ps-shell="true"] [style*="background:#fafafa"],
+body[data-ps-shell="true"] [style*="background: #f9fafb"],
+body[data-ps-shell="true"] [style*="background:#f9fafb"],
+body[data-ps-shell="true"] [style*="background: #f8fafc"],
+body[data-ps-shell="true"] [style*="background:#f8fafc"],
+body[data-ps-shell="true"] [style*="background: #f5f5f7"],
+body[data-ps-shell="true"] [style*="background:#f5f5f7"],
+body[data-ps-shell="true"] [style*="background: #f4f4f5"],
+body[data-ps-shell="true"] [style*="background:#f4f4f5"] {
+  background-color: var(--ps-bg-panel-alt) !important;
+  background-image: none !important;
+}
+
+/* 强浅色（如 eff6ff / eef2ff / fef2f2）→ accent-soft */
+body[data-ps-shell="true"] [style*="background: #eff6ff"],
+body[data-ps-shell="true"] [style*="background:#eff6ff"],
+body[data-ps-shell="true"] [style*="background: #eef2ff"],
+body[data-ps-shell="true"] [style*="background:#eef2ff"],
+body[data-ps-shell="true"] [style*="background: #f0fdfa"],
+body[data-ps-shell="true"] [style*="background:#f0fdfa"],
+body[data-ps-shell="true"] [style*="background: #fef2f2"],
+body[data-ps-shell="true"] [style*="background:#fef2f2"] {
+  background-color: var(--ps-accent-soft) !important;
+  background-image: none !important;
+}
+
+/* 文字颜色：深灰/黑色 → 主文本浅色 */
+body[data-ps-shell="true"] [style*="color: #18181b"],
+body[data-ps-shell="true"] [style*="color:#18181b"],
+body[data-ps-shell="true"] [style*="color: #0f172a"],
+body[data-ps-shell="true"] [style*="color:#0f172a"],
+body[data-ps-shell="true"] [style*="color: #1f2937"],
+body[data-ps-shell="true"] [style*="color:#1f2937"],
+body[data-ps-shell="true"] [style*="color: #111"]:not([style*="1114"]):not([style*="1118"]),
+body[data-ps-shell="true"] [style*="color:#111"]:not([style*="1114"]):not([style*="1118"]),
+body[data-ps-shell="true"] [style*="color: black"],
+body[data-ps-shell="true"] [style*="color:black"],
+body[data-ps-shell="true"] [style*="color: #000"]:not([style*="rgba"]),
+body[data-ps-shell="true"] [style*="color:#000"]:not([style*="rgba"]),
+body[data-ps-shell="true"] [style*="color: #3f3f46"],
+body[data-ps-shell="true"] [style*="color:#3f3f46"],
+body[data-ps-shell="true"] [style*="color: #52525b"],
+body[data-ps-shell="true"] [style*="color:#52525b"] {
+  color: var(--ps-text-primary) !important;
+}
+
+/* 次级文字 → secondary */
+body[data-ps-shell="true"] [style*="color: #71717a"],
+body[data-ps-shell="true"] [style*="color:#71717a"],
+body[data-ps-shell="true"] [style*="color: #6b7280"],
+body[data-ps-shell="true"] [style*="color:#6b7280"],
+body[data-ps-shell="true"] [style*="color: #64748b"],
+body[data-ps-shell="true"] [style*="color:#64748b"],
+body[data-ps-shell="true"] [style*="color: #94a3b8"],
+body[data-ps-shell="true"] [style*="color:#94a3b8"] {
+  color: var(--ps-text-secondary) !important;
+}
+
+/* 弱化文字 → muted */
+body[data-ps-shell="true"] [style*="color: #a1a1aa"],
+body[data-ps-shell="true"] [style*="color:#a1a1aa"],
+body[data-ps-shell="true"] [style*="color: #d4d4d8"],
+body[data-ps-shell="true"] [style*="color:#d4d4d8"] {
+  color: var(--ps-text-muted) !important;
+}
+
+/* 边界 */
+body[data-ps-shell="true"] [style*="border: 1px solid #e4e4e7"],
+body[data-ps-shell="true"] [style*="border:1px solid #e4e4e7"],
+body[data-ps-shell="true"] [style*="border: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="border:1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="border: 1px solid #e5e7eb"],
+body[data-ps-shell="true"] [style*="border:1px solid #e5e7eb"],
+body[data-ps-shell="true"] [style*="border: 1px solid #e2e8f0"],
+body[data-ps-shell="true"] [style*="border:1px solid #e2e8f0"],
+body[data-ps-shell="true"] [style*="borderBottom: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="border-bottom: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="border-top: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="borderRight: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] [style*="borderLeft: 1px solid #f4f4f5"] {
+  border-color: var(--ps-border-soft) !important;
+}
+
+/* Scrollbar / focus rings */
+body[data-ps-shell="true"] input:not([type="checkbox"]):not([type="radio"]),
+body[data-ps-shell="true"] textarea {
+  background: var(--ps-bg-panel-alt) !important;
+  color: var(--ps-text-primary) !important;
+  border-color: var(--ps-border-soft) !important;
+}
+body[data-ps-shell="true"] input::placeholder,
+body[data-ps-shell="true"] textarea::placeholder {
+  color: var(--ps-text-muted) !important;
+}
+
+/* ============================================
+   .ps-adapt  —  Bulk dark-mode conversion for legacy inline-styled panels.
+   Strategy: wrap with dark bg + light text, let children inherit unless they
+   explicitly set colors. Avoid aggressive !important on structural divs since
+   LayerTree etc. rely on nested backgrounds/borders for layout.
+============================================ */
+body[data-ps-shell="true"] .ps-adapt {
+  background: var(--ps-bg-panel) !important;
+  color: var(--ps-text-primary) !important;
+}
+/* 文字：确保默认颜色是浅色；具体 span/p 的 inline color 仍可覆盖 */
+body[data-ps-shell="true"] .ps-adapt,
+body[data-ps-shell="true"] .ps-adapt * {
+  /* 让没明确 color 的元素继承 panel 主色；显式 inline style 颜色不受影响 */
+  border-color: var(--ps-border-soft);
+}
+/* 表单元素 */
+body[data-ps-shell="true"] .ps-adapt input[type="text"],
+body[data-ps-shell="true"] .ps-adapt input[type="search"],
+body[data-ps-shell="true"] .ps-adapt input[type="number"],
+body[data-ps-shell="true"] .ps-adapt input[type="email"],
+body[data-ps-shell="true"] .ps-adapt input:not([type]),
+body[data-ps-shell="true"] .ps-adapt textarea,
+body[data-ps-shell="true"] .ps-adapt select {
+  background: var(--ps-bg-panel-alt) !important;
+  color: var(--ps-text-primary) !important;
+  border-color: var(--ps-border-soft) !important;
+}
+body[data-ps-shell="true"] .ps-adapt input::placeholder,
+body[data-ps-shell="true"] .ps-adapt textarea::placeholder {
+  color: var(--ps-text-muted) !important;
+}
+/* 浅灰背景块（常见颜色）— 改为 panel-alt 以保留层次感 */
+body[data-ps-shell="true"] .ps-adapt [style*="background: #f9fafb"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#f9fafb"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: #f4f4f5"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#f4f4f5"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: #fafafa"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#fafafa"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: #f5f5f7"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#f5f5f7"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: #ffffff"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#ffffff"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: #fff"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:#fff"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: rgb(255"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:rgb(255"],
+body[data-ps-shell="true"] .ps-adapt [style*="background: white"],
+body[data-ps-shell="true"] .ps-adapt [style*="background:white"] {
+  background: var(--ps-bg-panel-alt) !important;
+}
+/* 把纯黑/深灰文字（常见 hardcoded）改成浅色 */
+body[data-ps-shell="true"] .ps-adapt [style*="color: #18181b"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#18181b"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #0f172a"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#0f172a"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #1f2937"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#1f2937"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #111"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#111"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: black"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:black"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #000"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#000"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #3f3f46"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#3f3f46"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #52525b"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#52525b"] {
+  color: var(--ps-text-primary) !important;
+}
+body[data-ps-shell="true"] .ps-adapt [style*="color: #71717a"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#71717a"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #6b7280"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#6b7280"],
+body[data-ps-shell="true"] .ps-adapt [style*="color: #a1a1aa"],
+body[data-ps-shell="true"] .ps-adapt [style*="color:#a1a1aa"] {
+  color: var(--ps-text-secondary) !important;
+}
+/* 边界 / 分隔线 */
+body[data-ps-shell="true"] .ps-adapt [style*="border: 1px solid #e4e4e7"],
+body[data-ps-shell="true"] .ps-adapt [style*="border-color: #e4e4e7"],
+body[data-ps-shell="true"] .ps-adapt [style*="border: 1px solid #f4f4f5"],
+body[data-ps-shell="true"] .ps-adapt [style*="border-color: #f4f4f5"] {
+  border-color: var(--ps-border-soft) !important;
+}
