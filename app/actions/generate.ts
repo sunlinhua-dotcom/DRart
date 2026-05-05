@@ -8,6 +8,7 @@
 import {
   getGeminiGenerateEndpoint,
   getOpenAiImagesEndpoint,
+  getOpenAiImageEditEndpoint,
   getApiKey,
   isApiKeyConfigured,
   IMAGE_MODELS,
@@ -184,7 +185,8 @@ async function enforceAspectRatio(dataUri: string, targetRatio: string): Promise
 
 // ─── OpenAI 实现 (gpt-image-2-all) ──────────────
 //
-// 走 OpenAI 标准 /v1/images/generations 端点。
+// 文生图 → /v1/images/generations
+// 图生图(带参考图) → /v1/images/edits (multipart/form-data)
 // 通过 apiyi 中转的 key 同时支持 Gemini 和 OpenAI 两种协议。
 async function generateWithOpenAI(request: GenerateRequest): Promise<GenerateResponse> {
   try {
@@ -199,33 +201,12 @@ async function generateWithOpenAI(request: GenerateRequest): Promise<GenerateRes
       '2:3': '1024x1536',
     };
     const size = sizeMap[request.aspectRatio || '1:1'] || '1024x1024';
+    const hasRefs = !!(request.referenceImages && request.referenceImages.length > 0);
 
-    // 注意：gpt-image-2-all 不支持参考图直接编辑（要走 /v1/images/edits 才行）
-    // 这里只做纯文生图。如果用户传了参考图，把参考图描述加进 prompt。
-    let prompt = request.prompt;
-    if (request.referenceImages && request.referenceImages.length > 0) {
-      prompt = `${prompt}\n\n[Note: ${request.referenceImages.length} reference image(s) attached but ignored — gpt-image-2-all does not support image-to-image generation. Use Gemini model for that.]`;
-    }
-
-    const endpoint = getOpenAiImagesEndpoint();
-    const response = await fetchWithTimeout(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${getApiKey()}`,
-      },
-      body: JSON.stringify({
-        model: IMAGE_MODELS['gpt-image-2'].modelId,
-        prompt,
-        n: 1,
-        size,
-        response_format: 'b64_json',
-      }),
-      cache: 'no-store',
-      kind: 'image',
-      // 60s 超时:apiyi 中转的 OpenAI 路径之前有 hang 风险,超时后让上层 fallback 到 Gemini
-      timeoutMs: 60_000,
-    });
+    // 有参考图 → /v1/images/edits（multipart);否则走 /v1/images/generations(JSON)
+    const response = hasRefs
+      ? await callOpenAiEdits(request.prompt, request.referenceImages!, size)
+      : await callOpenAiGenerations(request.prompt, size);
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -264,6 +245,91 @@ async function generateWithOpenAI(request: GenerateRequest): Promise<GenerateRes
     console.error('[generate/openai]', error);
     return { success: false, error: `生成过程出错: ${describeFetchError(error, 'image')}` };
   }
+}
+
+// 文生图(JSON):/v1/images/generations
+async function callOpenAiGenerations(prompt: string, size: string): Promise<Response> {
+  return fetchWithTimeout(getOpenAiImagesEndpoint(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${getApiKey()}`,
+    },
+    body: JSON.stringify({
+      model: IMAGE_MODELS['gpt-image-2'].modelId,
+      prompt,
+      n: 1,
+      size,
+      response_format: 'b64_json',
+    }),
+    cache: 'no-store',
+    kind: 'image',
+    timeoutMs: 60_000,
+  });
+}
+
+// 图生图(multipart):/v1/images/edits
+// 把 dataURI 参考图转成 Blob,塞进 image[](OpenAI 规定的字段名),最多 16 张(规格上限)
+//
+// 关键预处理:参考图必须 sharp 预处理后再发,否则:
+//   1) 用户传 4K 大图直接发,multipart 上传慢,且 OpenAI 内部还会 resize 一次再用,边缘糊
+//   2) 不同尺寸/比例的参考图混在一起,模型对纹理样本的"形变感"不稳
+// 用 fit:'inside' 而不是 'fill'(后者会拉伸纹理样本本身,得到歪掉的材质)。
+async function callOpenAiEdits(prompt: string, referenceImages: string[], size: string): Promise<Response> {
+  const refs = await resolveImageDataMany(referenceImages);
+  const sharp = (await import('sharp')).default;
+  const form = new FormData();
+  form.append('model', IMAGE_MODELS['gpt-image-2'].modelId);
+  form.append('prompt', prompt);
+  form.append('n', '1');
+  form.append('size', size);
+  form.append('response_format', 'b64_json');
+
+  let attached = 0;
+  for (const img of refs) {
+    if (!img.startsWith('data:')) continue;
+    const m = img.match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) continue;
+    const rawBuf = Buffer.from(m[2], 'base64');
+
+    // 预处理：长边压到 1024，保留比例（fit:'inside'），白底兜底，统一输出 PNG
+    let processedBuf: Buffer;
+    try {
+      processedBuf = await sharp(rawBuf)
+        .resize(1024, 1024, {
+          fit: 'inside',
+          withoutEnlargement: true,
+          background: { r: 255, g: 255, b: 255, alpha: 1 },
+        })
+        .png()
+        .toBuffer();
+    } catch (e) {
+      console.warn(`[generate/openai] 参考图 #${attached} 预处理失败，使用原始数据:`, e);
+      processedBuf = rawBuf;
+    }
+
+    // image[] 是 OpenAI gpt-image-1/2 系列接受多图的字段名
+    const blob = new Blob([new Uint8Array(processedBuf)], { type: 'image/png' });
+    form.append('image[]', blob, `ref_${attached}.png`);
+    attached++;
+    if (attached >= 16) break;
+  }
+  if (attached === 0) {
+    // 兜底:dataURI 全无效就退回纯文生图,避免 multipart 没图片时 OpenAI 直接 400
+    return callOpenAiGenerations(prompt, size);
+  }
+
+  return fetchWithTimeout(getOpenAiImageEditEndpoint(), {
+    method: 'POST',
+    headers: {
+      // multipart 的 boundary 由 fetch 自动加,Content-Type 不能自己写
+      'Authorization': `Bearer ${getApiKey()}`,
+    },
+    body: form,
+    cache: 'no-store',
+    kind: 'image-edit',
+    timeoutMs: 90_000,
+  });
 }
 
 // ─── 比例文本提示生成器 ─────────────────────────
